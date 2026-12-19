@@ -21,7 +21,7 @@
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "tarn": "^3.0.2",
-    "tedious": "^20.0.0"
+    "tedious": "^20.4.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

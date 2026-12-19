@@ -181,13 +181,14 @@ VS Codeの「実行とデバッグ」パネルからも `.vscode/launch.json` �
 
 ### テストの実行結果（記録）
 
-下記は公開前に開発環境（Windows、Node 20.20.2、npm 10.8.2）で実行した結果の記録である。
-GitHub Actions（ubuntu、Node 20）での結果ではない。
+下記は開発環境（Windows）で実行した結果の記録である。2026-12-03 までは Node 20.20.2・npm 10.8.2、
+2026-12-19 は Node 24.19.0 で実行した。GitHub Actions（ubuntu、Node 20）での結果ではない。
 
 | 実行日（JST） | コマンド | 結果 |
 | --- | --- | --- |
 | 2026-12-02 | `npm run test` | shared 179件・functions 683件は全件成功。web は338件中2件が30000msでタイムアウトし失敗 |
 | 2026-12-03 | `npm run release-check` | test は shared 179件・functions 683件・web 338件（合計1,200件）が全件成功。typecheck・lint・format:check は失敗の出力なし。最後の `npm audit --audit-level=high` で失敗し、終了コード1 |
+| 2026-12-19 | build（shared・functions）、`npm run typecheck`・`lint`・`test`・`format:check`、`npm run build` | `tedious` の更新後に実行。すべて終了コード0。test は shared 179件・functions 683件・web 338件（合計1,200件）が全件成功 |
 
 #### テストのタイムアウト
 
@@ -209,18 +210,23 @@ GitHub Actions（ubuntu、Node 20）での結果ではない。
 
 ### 依存関係と脆弱性
 
-`npm audit` の結果（測定日 2026-12-03 JST、`npm run release-check` 内）：
+`npm audit` の結果（測定日 2026-12-19 JST、`tedious` の更新後）：
 
 | critical | high | moderate | low | 合計 |
 | --- | --- | --- | --- | --- |
-| 2 | 8 | 12 | 1 | 23 |
+| 3 | 7 | 13 | 1 | 24 |
 
-- critical：`better-auth`、`cross-spawn`
-- high：`@azure/identity`、`@azure/msal-node`、`brace-expansion`、`js-yaml`、`source-map-js`、`vite`、`ws`、`zod`
+- critical：`better-auth`、`cross-spawn`、`vite`
+- high：`@azure/identity`、`@azure/msal-node`、`brace-expansion`、`js-yaml`、`source-map-js`、`ws`、`zod`
+- 2026-12-03 の測定（23件：critical 2・high 8・moderate 12・low 1）からの変化は、依存関係を変えていない間に公開された脆弱性情報による
+  （`tedious`・`semver` の追加、`vite` の critical への変更、`cross-spawn` への情報の追加）。
 - 対応状況：
+  - `tedious` は 20.4.1 に更新済みで、上記の一覧には含まれない（GHSA-2mw9-3rwf-qwcg：high）。
   - `next` は 16.4.6 に更新済みで、上記の一覧には含まれない。
   - `better-auth` は 1.7.1 のまま更新していない（下記）。
-  - その他のパッケージは、公開時点では更新していない。`npm audit` は、すべてについて修正版がある（fixAvailable）と表示している。
+  - `@azure/identity` と `@azure/msal-node` は更新していない。修正版は `@azure/msal-node` のメジャーバージョンの更新を伴い、
+    Microsoft Entra ID のサインインの確認が必要なため、別の作業として扱う。
+  - その他のパッケージは更新していない。`npm audit` は、すべてについて修正版がある（fixAvailable）と表示している。
 - 脆弱性がないことを示すものではない。
 
 #### Better Auth を更新していない理由
