@@ -27,7 +27,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
           cache: "npm"
 
       # package-lock.jsonを厳密に再現する（npm installではなくnpm ciを使う理由はREADME参照）
@@ -61,7 +61,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
           cache: "npm"
 
       # package-lock.jsonを厳密に再現する（npm installではなくnpm ciを使う理由はREADME参照）

@@ -274,9 +274,10 @@ resource functionApp 'Microsoft.Web/sites@2023-12-01' = {
           // WEBSITE_NODE_DEFAULT_VERSION未設定時、古いデフォルトNode.jsバージョンに
           // フォールバックする（実機ログで"SyntaxError: Use of const in strict mode."を
           // 確認済み、これはconstをサポートしない古いNode.jsで発生する既知のエラー）。
-          // Web App側と同じNode.js 20系に明示的に固定する。
+          // Web App側と同じNode.js 24系に明示的に固定する（2026-12：依存パッケージが
+          // Node.js 22以上を要求するため20系から変更）。
           name: 'WEBSITE_NODE_DEFAULT_VERSION'
-          value: '~20'
+          value: '~24'
         }
         {
           name: 'APPLICATIONINSIGHTS_CONNECTION_STRING'
@@ -385,7 +386,7 @@ resource webApp 'Microsoft.Web/sites@2023-12-01' = {
     httpsOnly: true
     siteConfig: {
       minTlsVersion: '1.2'
-      linuxFxVersion: 'NODE|20-lts' // Windows向けnodeVersionから変更（人間判断により確定）
+      linuxFxVersion: 'NODE|24-lts' // Windows向けnodeVersionから変更（人間判断により確定）。2026-12：20-ltsから24-ltsへ
       appSettings: [
         {
           name: 'APPLICATIONINSIGHTS_CONNECTION_STRING'

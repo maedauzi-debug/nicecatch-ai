@@ -57,7 +57,7 @@ infra/
 
 ## 前提
 
-- Node.js 20 以上（package.json の engines.node は >=20.0.0、CI は Node 20）。
+- Node.js 22.13 以上（package.json の engines.node は >=22.13.0、CI は Node 24）。
 
 ### 環境変数
 
@@ -117,7 +117,7 @@ webパッケージのESLintツールチェーンの依存解決がpackage-lock.j
 
 ### CI
 
-`.github/workflows/ci.yml`は、push・PRのたびに2つのジョブを実行する（Node 20、ubuntu-latest）。
+`.github/workflows/ci.yml`は、push・PRのたびに2つのジョブを実行する（Node 24、ubuntu-latest）。
 
 - `verify`：`npm ci`、sharedとfunctionsのビルド、typecheck・lint・test・format:checkを個別のステップで実行し、
   最後に全パッケージをビルドする。`npm audit`の結果には影響されない。
@@ -182,13 +182,14 @@ VS Codeの「実行とデバッグ」パネルからも `.vscode/launch.json` �
 ### テストの実行結果（記録）
 
 下記は開発環境（Windows）で実行した結果の記録である。2026-12-03 までは Node 20.20.2・npm 10.8.2、
-2026-12-19 は Node 24.19.0 で実行した。GitHub Actions（ubuntu、Node 20）での結果ではない。
+2026-12-19 は Node 24.19.0 で実行した。GitHub Actions（ubuntu）での結果ではない。
 
 | 実行日（JST） | コマンド | 結果 |
 | --- | --- | --- |
 | 2026-12-02 | `npm run test` | shared 179件・functions 683件は全件成功。web は338件中2件が30000msでタイムアウトし失敗 |
 | 2026-12-03 | `npm run release-check` | test は shared 179件・functions 683件・web 338件（合計1,200件）が全件成功。typecheck・lint・format:check は失敗の出力なし。最後の `npm audit --audit-level=high` で失敗し、終了コード1 |
 | 2026-12-19 | build（shared・functions）、`npm run typecheck`・`lint`・`test`・`format:check`、`npm run build` | `tedious` の更新後に実行。すべて終了コード0。test は shared 179件・functions 683件・web 338件（合計1,200件）が全件成功 |
+| 2026-12-19 | 同上 | `@azure/identity` の更新と Node.js の要件の変更の後に実行。すべて終了コード0。test は合計1,200件が全件成功 |
 
 #### テストのタイムアウト
 
@@ -210,23 +211,24 @@ VS Codeの「実行とデバッグ」パネルからも `.vscode/launch.json` �
 
 ### 依存関係と脆弱性
 
-`npm audit` の結果（測定日 2026-12-19 JST、`tedious` の更新後）：
+`npm audit` の結果（測定日 2026-12-19 JST、`tedious`・`@azure/identity` の更新後）：
 
 | critical | high | moderate | low | 合計 |
 | --- | --- | --- | --- | --- |
-| 3 | 7 | 13 | 1 | 24 |
+| 3 | 5 | 13 | 1 | 22 |
 
 - critical：`better-auth`、`cross-spawn`、`vite`
-- high：`@azure/identity`、`@azure/msal-node`、`brace-expansion`、`js-yaml`、`source-map-js`、`ws`、`zod`
+- high：`brace-expansion`、`js-yaml`、`source-map-js`、`ws`、`zod`
 - 2026-12-03 の測定（23件：critical 2・high 8・moderate 12・low 1）からの変化は、依存関係を変えていない間に公開された脆弱性情報による
   （`tedious`・`semver` の追加、`vite` の critical への変更、`cross-spawn` への情報の追加）。
 - 対応状況：
   - `tedious` は 20.4.1 に更新済みで、上記の一覧には含まれない（GHSA-2mw9-3rwf-qwcg：high）。
   - `next` は 16.4.6 に更新済みで、上記の一覧には含まれない。
   - `better-auth` は 1.7.1 のまま更新していない（下記）。
-  - `@azure/identity` と `@azure/msal-node` は更新していない。修正版の `@azure/identity` 4.14.1 は Node.js 22 以上を要求し
-    （`@azure/msal-node` はメジャーバージョンが 5 から 7 に上がる）、本リポジトリの CI は Node.js 20 で実行しているため、
-    Node.js のバージョンの更新と合わせて、別の作業として扱う。
+  - `@azure/identity` は 4.14.1 に更新済み（`@azure/msal-node` は 5.4.3 から 7.2.5 に上がった）で、
+    上記の一覧には含まれない（`@azure/msal-node`：GHSA-xcx6-jx8p-x3h5：high）。
+    4.14.1 は Node.js 22 以上を要求するため、`engines.node` を `>=22.13.0` に、CI を Node 24 に変更した。
+    多くの `@azure/*` パッケージ・`kysely`・`tedious` も、以前から Node.js 22 以上を要求している。
   - その他のパッケージは更新していない。`npm audit` は、すべてについて修正版がある（fixAvailable）と表示している。
 - 脆弱性がないことを示すものではない。
 

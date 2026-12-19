@@ -5,7 +5,7 @@
   "license": "UNLICENSED",
   "description": "NiceCatch AI — モノレポルート（workspaces: shared / poc / functions / web）",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.13.0"
   },
   "workspaces": [
     "packages/shared",
