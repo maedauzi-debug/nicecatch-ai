@@ -1,0 +1,244 @@
+# NiceCatch AI — モノレポ
+
+Teams上の感謝・貢献シグナルを抽出し、1on1を支援するツール。
+
+## 概要
+
+本リポジトリは、性質の異なる2つのAzureリソースを単一リポジトリ内で扱う。
+
+- **バッチ処理**（Azure Functions）：Teamsメッセージの取得・AI分析（JOB-00〜08）
+- **Web UI**（App Service／Next.js）：本人画面・管理者画面・システム管理画面
+
+この2つは、型定義（`Candidate`等）・Graph APIクライアント・アクセス範囲の許可リスト検証（FR-109）
+といったロジックを共有する必要がある。別リポジトリに分けると、この共有ロジックを別パッケージとして
+公開・バージョン管理する手間が発生し、自主開発の規模には見合わない。そのため単一リポジトリ内で
+npm workspacesを使い、パッケージ単位で分割する構成にしている。
+
+## 公開範囲
+
+- 本リポジトリは閲覧用に公開している。
+- 要件定義書・基本設計書・PoC計画書・監査記録などの設計文書は、本リポジトリに含めていない。
+  コード内のコメントや各READMEにある「基本設計書○節」「FR-○○○」などの表記は、この公開していない設計文書の節番号・要件番号への参照である。
+- 実際のリソース名・ドメイン名・アドレス・テナントID・接続IDは含めていない。テストや設定例に現れる値は、
+  動作を示すためのダミー値である。
+- `infra/bicep/main.bicep` の `ACS_EMAIL_SENDER` の値は、デプロイできないサンプル値（GUID部分を全て0にしたもの）である。
+
+## 構成
+
+```
+packages/
+  shared/     @nicecatch/shared   型定義・Graph APIクライアント・アクセス制御ロジックのコードを含む
+  poc/        @nicecatch/poc      PoC検証スクリプトを含む
+  functions/  @nicecatch/functions Azure Functions。src/jobs/ 配下に
+                                    .tsファイル10件、Azure SQL（mssql）を利用するコードを含む
+  web/        @nicecatch/web      Web UI。認証（Better Auth）のコード、
+                                    Azure SQL（kysely）を利用するコード7件、画面6件
+                                    （/・/login・/self・/manager・/manager/schedule・
+                                    /manager/one-on-one）とAPIルート13件を含む。
+                                    実環境での動作確認は本READMEの記載対象外
+infra/
+  sql/        Azure SQLのDDLを含む
+  bicep/      Azureリソース定義。bicep build・bicep lint の実行記録はリポジトリ内に
+                                    なく、実デプロイの検証状態もリポジトリ内では確認できない
+```
+
+各パッケージの詳細な現状は、それぞれの`README.md`を参照。
+
+### 設計上のポイント：sharedパッケージは実行環境を知らない
+
+`packages/shared`のGraph APIクライアント（`graphClient.ts`）やアクセス制御（`accessScope.ts`）は、
+認証情報や許可リストを**引数として受け取る**設計にしている。PoC・Functions・Web UIそれぞれの
+「設定をどこから読むか」（`.env`・Azure Functions App Settings・DBのM_TARGET_CHANNELテーブル等）
+の違いをsharedパッケージが知らずに済むようにするためである。
+
+この設計は最初から存在したわけではない。当初はPoCの`.env`読み込みロジックにGraph APIクライアントが
+直接依存しており、Functions・Web UIから使う段階で必ず作り直しが必要になる状態だった。
+コード量が少ない今のうちに直しておくことで、後からの手戻りを避けている。
+
+## 前提
+
+- Node.js 20 以上（package.json の engines.node は >=20.0.0、CI は Node 20）。
+
+### 環境変数
+
+必要な変数名と用途は、各パッケージの `.env.example` を参照する（値はプレースホルダーのみ）。
+
+| パッケージ | サンプル | 読み込み方式 |
+| --- | --- | --- |
+| `packages/functions` | `packages/functions/.env.example` | dotenvを使わない。Azure Functionsのアプリケーション設定、またはシェルの`export`で与える |
+| `packages/web` | `packages/web/.env.example` | dotenvを使わない。App Serviceのアプリケーション設定、またはNext.jsの`.env.local`で与える |
+| `packages/poc` | `packages/poc/.env.example` | dotenvを使う。`packages/poc/.env`を置くと自動で読み込まれる |
+
+各 `.env.example` に記載されている変数名（値は記載しない）：
+
+| パッケージ | 変数名 |
+| --- | --- |
+| `packages/functions` | `AZURE_SQL_SERVER`、`AZURE_SQL_DATABASE`、`ACS_ENDPOINT`、`ACS_EMAIL_SENDER`、`AI_PROVIDER`、`ANTHROPIC_API_KEY`、`AZURE_TENANT_ID`、`AZURE_CLIENT_ID`、`AZURE_CLIENT_SECRET`、`AZURE_TENANT_ID_JOB00B`、`AZURE_CLIENT_ID_JOB00B`、`AZURE_CLIENT_SECRET_JOB00B`、`AZURE_TENANT_ID_JOB01`、`AZURE_CLIENT_ID_JOB01`、`AZURE_CLIENT_SECRET_JOB01`、`AZURE_TENANT_ID_JOB01B`、`AZURE_CLIENT_ID_JOB01B`、`AZURE_CLIENT_SECRET_JOB01B`、`POC19_CASE_IDS`、`POC19_OUTPUT_PATH` |
+| `packages/web` | `AZURE_CLIENT_ID_WEB`、`AZURE_CLIENT_SECRET_WEB`、`BETTER_AUTH_SECRET`、`BETTER_AUTH_URL`、`AZURE_SQL_SERVER`、`AZURE_SQL_DATABASE` |
+| `packages/poc` | `AZURE_TENANT_ID`、`AZURE_CLIENT_ID`、`AZURE_CLIENT_SECRET`、`POC_TEAM_ID`、`POC_CHANNEL_ID`、`LOG_LEVEL`、`AZURE_OPENAI_ENDPOINT`、`AZURE_OPENAI_API_KEY`、`AZURE_OPENAI_DEPLOYMENT`、`AZURE_OPENAI_API_VERSION`、`AZURE_OPENAI_ORG_CONTEXT` |
+
+`packages/web`は`next build`の時点でも`AZURE_CLIENT_ID_WEB`と`AZURE_CLIENT_SECRET_WEB`を必要とする
+（ページ設定の収集で`lib/auth.ts`が評価されるため）。CIでは`.github/workflows/ci.yml`がダミー値を
+与えている。値はビルド成果物に埋め込まれず、実行時に`process.env`から読む。
+
+秘密値はリポジトリに置かない。本番ではアプリケーション設定からKey Vault参照で解決する運用とする。
+
+### 動作に必要なAzureのサービス（種類のみ）
+
+- Azure Functions — バッチJOBの実行（Timer Trigger）
+- Azure App Service — Web UIのホスティング
+- Azure SQL Database — 候補・ユーザー・組織関係・通知履歴の保存
+- Azure Key Vault — シークレットの保管（アプリ設定からKey Vault参照で解決）
+- Azure Communication Services / Email — 通知メールの送信
+- Microsoft Entra ID のアプリ登録2種 — バッチのMicrosoft Graph用と、Web認証用
+- Application Insights / Log Analytics — ログと実行履歴の確認
+
+インフラ定義は`infra/bicep/main.bicep`、DBのマイグレーションは`infra/sql/`にある。
+
+## セットアップ
+
+**未検証：** 本リポジトリの内容だけで一から構築して動作確認した手順は、本READMEには記載していない。
+以下はコマンドの記載であり、公開用の状態での実行確認は行っていない。
+
+```bash
+npm ci                                          # ルートで一度実行すればワークスペース全体が入る
+npm run build --workspace=@nicecatch/shared    # sharedパッケージをビルド（poc実行前に必須）
+cp packages/poc/.env.example packages/poc/.env # 値を編集する
+```
+
+`.env`の設定内容は`packages/poc/.env.example`を参照。値の取得方法は本リポジトリには記載していない。
+
+**`npm install`ではなく`npm ci`を使うこと。** 検証の結果、初回セットアップで`npm install`を使うと、
+webパッケージのESLintツールチェーンの依存解決がpackage-lock.jsonと異なる形になり、
+`npm error code ELSPROBLEMS`で失敗するケースを確認した（root用のESLint 10とweb専用のESLint 9系が
+競合する形で解決されてしまうため）。`npm ci`はpackage-lock.jsonの内容を厳密に再現するため、
+この問題が起きない。以後、依存関係を追加・変更した場合は必ず`npm install`を実行してlockfileを
+更新した上でコミットし、他の人（自分自身も含む）は`npm ci`でセットアップする運用とする。
+
+### CI
+
+`.github/workflows/ci.yml`は、push・PRのたびに2つのジョブを実行する（Node 20、ubuntu-latest）。
+
+- `verify`：`npm ci`、sharedとfunctionsのビルド、typecheck・lint・test・format:checkを個別のステップで実行し、
+  最後に全パッケージをビルドする。`npm audit`の結果には影響されない。
+- `audit`：`npm audit`の結果（severity別の件数と対象パッケージ）をジョブのサマリーに出力し、
+  high以上の脆弱性があれば失敗する。現時点では失敗する（下記「依存関係と脆弱性」）。
+
+ローカルの`npm run verify`は、上記と異なり、最後の`npm audit --audit-level=high`が失敗すると
+全体が失敗する。
+
+GitHub Actions上での実行結果は、公開時点では記録していない。
+
+### よく使うコマンド（ルートで実行）
+
+```bash
+npm run verify       # typecheck + lint + test + format:check + npm audit
+                     # testの対象はshared・functions・web。pocはtestスクリプトがなく対象外
+npm run build         # sharedを先にビルドしてから全パッケージをビルド
+npm run test           # 全ワークスペース（shared・functions・web）の自動テスト（vitest）
+npm run test:coverage  # functionsパッケージのカバレッジレポート（数値は未検証）
+npm run demo --workspace=@nicecatch/functions   # 実データなしで抽出ロジックを動かすローカルシミュレーション
+npm run poc:01        # PoC-01実行
+npm run poc:02        # PoC-02実行
+npm run dev --workspace=@nicecatch/web   # Web UIの開発サーバー
+```
+
+VS Codeの「実行とデバッグ」パネルからも `.vscode/launch.json` 経由でPoC-01・02をブレークポイント付きで実行できる。
+
+### sharedパッケージを変更した後の注意
+
+`packages/shared`のコードを変更したら、`npm run build --workspace=@nicecatch/shared`を実行しないと
+`packages/poc`（や将来のfunctions/web）に変更が反映されない（distの内容が古いまま参照され続ける）。
+これを毎回手動で意識するのが煩雑になってきたら、`tsc --build`（プロジェクト参照のインクリメンタルビルド）
+や`nx`/`turborepo`のようなビルドオーケストレーションツールの導入を検討する。現時点ではパッケージ数が
+少なくオーバーヘッドの方が大きいため導入していない。
+
+## 既知の制限・未対応
+
+- 実環境での動作確認は、このREADMEの記載対象外。
+- Azure OpenAI のクライアント実装（`packages/functions/src/lib/azureOpenAiClient.ts`）とその自動テストがあり、
+  JOB-03 のファクトリ関数 `createAzureOpenAiAnalyzer()` がそのクライアントを呼び出している。ただし、
+  このファクトリ関数を呼ぶコードは見つからず、環境変数 `AI_PROVIDER` による選択は `claude` のみを
+  受け付け、未設定の場合もそれ以外の値の場合も例外になる。
+- `infra/bicep` は bicep build・lint の実行記録がなく、実デプロイの検証状態もリポジトリ内では確認できない。
+- Azure 環境を一から構築して動作確認した手順は記載していない。
+- `actionlint`（GitHub Actions ワークフローの構文・意味検証）は**実行していない**。このリポジトリに
+  導入しておらず、実行結果の記録もリポジトリ内に存在しない。
+- E2E テストの実施状況は、このREADMEでは記録していない。
+- 通知メールの実際の受信と、管理者向けダイジェストの配信は、未検証である。
+- Azure 上での運用は確認対象外であり、本リポジトリはソースコードの公開に限る。
+- JOB-04 の送信前の確認処理について、実装済みであるとは記載しない。
+- FR-604（削除申請）の期間は、暦日の7日として実装している。要件の解釈のうち、残る点は未決定である。
+- `local.settings.example.json` は置いていない。必要な設定項目は「環境変数」の各 `.env.example` を参照する。
+- 要件ごとの確認の基準は、要件の種類で分けている。拒否などの防御の動作を求める要件は、単体テストでその動作を
+  直接確認したケースを根拠とし、それ以外の要件は、実環境のログを根拠とする。
+- 次の事項は V1 の範囲外とし、V2 の設計で検討する（設計上の根拠が不足しているもの、または未実装のもの）。
+  - JOB-05・JOB-08 におけるテナント単位の分離
+  - `M_SYSTEM_PARAM` による設定値の管理
+  - 監査ログ
+  - アラート
+  - 設計文書と実装の不一致の解消
+
+### テストの実行結果（記録）
+
+下記は公開前に開発環境（Windows、Node 20.20.2、npm 10.8.2）で実行した結果の記録である。
+GitHub Actions（ubuntu、Node 20）での結果ではない。
+
+| 実行日（JST） | コマンド | 結果 |
+| --- | --- | --- |
+| 2026-12-02 | `npm run test` | shared 179件・functions 683件は全件成功。web は338件中2件が30000msでタイムアウトし失敗 |
+| 2026-12-03 | `npm run release-check` | test は shared 179件・functions 683件・web 338件（合計1,200件）が全件成功。typecheck・lint・format:check は失敗の出力なし。最後の `npm audit --audit-level=high` で失敗し、終了コード1 |
+
+#### テストのタイムアウト
+
+- 負荷の高いマシンでは、既定のタイムアウト（テスト5000ms、フック10000ms）を超えて失敗するテストがあった。
+  functions では各JOBのTriggerの登録を確認するテスト、web では一部の画面データ取得のテストである。
+- そのため、次の値を設定している。実測で確認した値は30000msのみである。
+  - `packages/functions/vitest.config.ts`：Triggerのテスト11ファイルに限り `testTimeout` 30000ms
+  - `packages/web/vitest.config.ts`：`testTimeout` 30000ms、`hookTimeout` 30000ms
+- 30000msの設定でも、負荷の高い条件では失敗した記録がある。
+  - functions：3回の実行のうち1回で2件
+  - web：1回の実行で2件（`managerPageFetch`・`selfPageFetch` の「API成功時」のテスト）
+- タイムアウトする理由は確認していない。
+
+#### その他
+
+- カバレッジ（`npm run test:coverage`）の数値は記録していない。
+- 自動テストのコードの静的な照合では、HTTP 呼び出し・DB 接続の開始・クエリ実行の呼び出しは見つかっていない
+  （2026-10-13 時点）。実行時の外部通信の有無を観測した記録はない。
+
+### 依存関係と脆弱性
+
+`npm audit` の結果（測定日 2026-12-03 JST、`npm run release-check` 内）：
+
+| critical | high | moderate | low | 合計 |
+| --- | --- | --- | --- | --- |
+| 2 | 8 | 12 | 1 | 23 |
+
+- critical：`better-auth`、`cross-spawn`
+- high：`@azure/identity`、`@azure/msal-node`、`brace-expansion`、`js-yaml`、`source-map-js`、`vite`、`ws`、`zod`
+- 対応状況：
+  - `next` は 16.4.6 に更新済みで、上記の一覧には含まれない。
+  - `better-auth` は 1.7.1 のまま更新していない（下記）。
+  - その他のパッケージは、公開時点では更新していない。`npm audit` は、すべてについて修正版がある（fixAvailable）と表示している。
+- 脆弱性がないことを示すものではない。
+
+#### Better Auth を更新していない理由
+
+- `better-auth` 1.7.1 は、1.7.7 未満を対象とする既知の脆弱性情報の範囲に含まれる
+  （GHSA-965c-763c-88jm：critical、GHSA-r4xp-prcw-77qf：high、GHSA-44jh-23m7-hpcf：low）。
+- Better Auth の 1.7.0〜1.7.2 は、account テーブルの `issuer` 列と、(issuer, accountId) の一意インデックスを必要とし、
+  1.7.3 でこの要件はなくなった。
+- 本アプリは、Microsoft Entra ID のテナントを `account.issuer` から判定している。そのため更新には、
+  テナント判定の作り直しと DB のマイグレーションが必要になり、別の作業として扱う。
+
+PoCの詳細は `packages/poc/README.md` を参照。
+
+## ライセンス
+
+- 本リポジトリは閲覧用に公開している。LICENSE ファイルは置いていない。
+- 各 `package.json` の `license` は `UNLICENSED` である。本READMEは、閲覧以外の再利用・複製・改変・再配布の許諾を
+  追加で与えるものではない。
+- 一方、GitHub上の公開リポジトリは、GitHubの利用規約に基づき、他のGitHubユーザーが閲覧およびフォークできる。
+  この点は上記の `UNLICENSED` や本READMEによって変わらない。
+- 依存パッケージのライセンスは `package-lock.json` の license フィールドを参照すること。

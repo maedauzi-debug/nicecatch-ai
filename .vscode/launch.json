@@ -1,0 +1,49 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "node",
+      "request": "launch",
+      "name": "PoC-01: Graph API接続確認",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--require",
+        "ts-node/register"
+      ],
+      "program": "${workspaceFolder}/packages/poc/src/poc/poc01-connectivity.ts",
+      "envFile": "${workspaceFolder}/packages/poc/.env",
+      "cwd": "${workspaceFolder}/packages/poc",
+      "console": "integratedTerminal",
+      "skipFiles": [
+        "<node_internals>/**",
+        "node_modules/**"
+      ]
+    },
+    {
+      "type": "node",
+      "request": "launch",
+      "name": "PoC-02: リアクション種別確認",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--require",
+        "ts-node/register"
+      ],
+      "program": "${workspaceFolder}/packages/poc/src/poc/poc02-reactionTypes.ts",
+      "envFile": "${workspaceFolder}/packages/poc/.env",
+      "cwd": "${workspaceFolder}/packages/poc",
+      "console": "integratedTerminal",
+      "skipFiles": [
+        "<node_internals>/**",
+        "node_modules/**"
+      ]
+    },
+    {
+      "name": "Attach to Node Functions",
+      "type": "node",
+      "request": "attach",
+      "restart": true,
+      "port": 9229,
+      "preLaunchTask": "func: host start"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "name": "@nicecatch/shared",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "NiceCatch AI — poc/functions/webで共有する型定義・Graph APIクライアント・アクセス制御ロジック",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@azure/identity": "^4.13.1",
+    "@microsoft/microsoft-graph-client": "^3.0.7",
+    "isomorphic-fetch": "^3.0.0"
+  },
+  "devDependencies": {
+    "@microsoft/microsoft-graph-types": "^2.43.1"
+  }
+}

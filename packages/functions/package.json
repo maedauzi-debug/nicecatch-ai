@@ -1,0 +1,63 @@
+{
+  "name": "@nicecatch/functions",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "NiceCatch AI — Azure Functions（バッチ処理。基本設計書4節）。現時点ではJOB本体は未実装、コアロジックのみ",
+  "main": "dist/functions/*.js",
+  "types": "dist/repositories/candidateRepository.d.ts",
+  "exports": {
+    "./repositories/candidateRepository": {
+      "types": "./dist/repositories/candidateRepository.d.ts",
+      "default": "./dist/repositories/candidateRepository.js"
+    },
+    "./repositories/orgRelationRepository": {
+      "types": "./dist/repositories/orgRelationRepository.d.ts",
+      "default": "./dist/repositories/orgRelationRepository.js"
+    },
+    "./repositories/oneOnOneScheduleRepository": {
+      "types": "./dist/repositories/oneOnOneScheduleRepository.d.ts",
+      "default": "./dist/repositories/oneOnOneScheduleRepository.js"
+    },
+    "./lib/candidateViewService": {
+      "types": "./dist/lib/candidateViewService.d.ts",
+      "default": "./dist/lib/candidateViewService.js"
+    },
+    "./lib/candidateApiMapper": {
+      "types": "./dist/lib/candidateApiMapper.d.ts",
+      "default": "./dist/lib/candidateApiMapper.js"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "build": "tsc",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "demo": "ts-node src/demo/simulatePipeline.ts",
+    "demo:job02": "ts-node src/demo/simulateJob02Pipeline.ts",
+    "demo:filter-rate": "ts-node src/demo/simulateFilterRate.ts",
+    "demo:claude-check": "ts-node src/demo/claudeConnectivityCheck.ts",
+    "poc:06": "ts-node src/demo/poc06TargetAccuracy.ts",
+    "poc:11": "ts-node src/demo/poc11ClassificationAccuracy.ts",
+    "poc:12": "ts-node src/demo/poc12TrapEvaluation.ts",
+    "poc:13": "ts-node src/demo/poc13Comparison.ts",
+    "poc:14": "ts-node src/demo/poc14Runner.ts",
+    "poc:14-scale": "ts-node src/demo/poc14Scale.ts",
+    "poc:15": "ts-node src/demo/poc15MisattributionCases.ts",
+    "poc:16-verify": "ts-node src/demo/poc16Verify.ts",
+    "poc:17": "ts-node src/demo/poc17And18Runner.ts",
+    "poc:19": "ts-node src/demo/poc19Runner.ts"
+  },
+  "dependencies": {
+    "@azure/communication-email": "^1.1.0",
+    "@azure/functions": "^4.16.2",
+    "@azure/identity": "^4.13.1",
+    "@nicecatch/shared": "*",
+    "mssql": "^12.7.0"
+  },
+  "devDependencies": {
+    "@microsoft/microsoft-graph-types": "^2.43.1",
+    "@types/mssql": "^12.3.0"
+  }
+}

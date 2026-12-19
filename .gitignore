@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+.next/
+*.tsbuildinfo
+coverage/
+
+# Environment files (keep the example)
+.env
+.env.*
+!.env.example
+local.settings.json
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+
+# Editor (keep selected shared files)
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json.example
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# Local PoC output
+packages/poc/poc-output/
+
+# Archives
+*.zip

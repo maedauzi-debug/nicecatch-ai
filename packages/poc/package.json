@@ -1,0 +1,21 @@
+{
+  "name": "@nicecatch/poc",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "NiceCatch AI — PoC検証スクリプト（PoC計画書 PoC-01, PoC-02）",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "lint": "eslint .",
+    "poc:01": "ts-node src/poc/poc01-connectivity.ts",
+    "poc:02": "ts-node src/poc/poc02-reactionTypes.ts"
+  },
+  "dependencies": {
+    "@nicecatch/shared": "*",
+    "dotenv": "^17.4.2"
+  },
+  "devDependencies": {
+    "@microsoft/microsoft-graph-types": "^2.43.1"
+  }
+}

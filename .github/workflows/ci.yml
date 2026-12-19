@@ -1,0 +1,88 @@
+name: CI
+
+# push・PRのたびに typecheck・lint・test・format:check・ビルドを実行し、npm audit は別のジョブ（audit）で実行する。
+# ローカルで npm run verify を忘れても、ここで検知できるようにするための保険。
+
+"on":
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    # Web認証（packages/web/lib/auth.ts）は、Web専用App Registrationの
+    # 設定が未設定だと読み込み時にエラーになる（Fail-fast）。next buildはページ設定の収集で
+    # このモジュールを評価するため、CIでもダミー値を与える。
+    # 実在の値ではなく、ビルド成果物にも埋め込まれない（実行時にprocess.envから読む）。
+    env:
+      AZURE_CLIENT_ID_WEB: ci-dummy-web-client-id
+      AZURE_CLIENT_SECRET_WEB: ci-dummy-web-client-secret
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      # package-lock.jsonを厳密に再現する（npm installではなくnpm ciを使う理由はREADME参照）
+      - name: Install dependencies
+        run: npm ci
+
+      # sharedパッケージは他パッケージから参照されるため、検証前にビルドしておく必要がある
+      - name: Build shared package
+        run: npm run build --workspace=@nicecatch/shared
+
+      # webのtypecheckが@nicecatch/functionsのビルド成果物（dist）を参照するため、verifyより前にビルドする。
+      - name: Build functions package
+        run: npm run build --workspace=@nicecatch/functions
+
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Test
+        run: npm run test
+      - name: Format check
+        run: npm run format:check
+
+      - name: Build all packages
+        run: npm run build
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      # package-lock.jsonを厳密に再現する（npm installではなくnpm ciを使う理由はREADME参照）
+      - name: Install dependencies
+        run: npm ci
+      - name: Collect npm audit result
+        run: npm audit --json > audit.json || true
+      - name: Show npm audit result
+        if: always()
+        run: |
+          node -e '
+            const fs = require("fs");
+            const a = JSON.parse(fs.readFileSync("audit.json", "utf8"));
+            const c = (a.metadata && a.metadata.vulnerabilities) || {};
+            const out = ["## npm audit", "", "| severity | count |", "| --- | --- |"];
+            for (const k of ["critical", "high", "moderate", "low"]) out.push("| " + k + " | " + (c[k] ?? 0) + " |");
+            out.push("", "Packages:");
+            for (const [n, v] of Object.entries(a.vulnerabilities || {})) out.push("- " + n + " (" + v.severity + ")");
+            out.push("", "See README: 依存関係と脆弱性");
+            if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, out.join("\n") + "\n");
+            console.log(out.join("\n"));
+          '
+      - name: npm audit (fail on high or above)
+        run: npm audit --audit-level=high

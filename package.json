@@ -1,0 +1,43 @@
+{
+  "name": "nicecatch",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "NiceCatch AI — モノレポルート（workspaces: shared / poc / functions / web）",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "workspaces": [
+    "packages/shared",
+    "packages/poc",
+    "packages/functions",
+    "packages/web"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint . && npm run lint --workspace=@nicecatch/web",
+    "lint:fix": "eslint . --fix",
+    "test": "npm run test --workspaces --if-present",
+    "test:coverage": "npm run test:coverage --workspace=@nicecatch/functions",
+    "format": "prettier --write \"packages/*/{src,app,lib,test}/**/*.{ts,tsx}\"",
+    "format:check": "prettier --check \"packages/*/{src,app,lib,test}/**/*.{ts,tsx}\"",
+    "build": "npm run build --workspace=@nicecatch/shared && npm run build --workspaces --if-present",
+    "verify": "npm run typecheck && npm run lint && npm run test && npm run format:check && npm audit --audit-level=high",
+    "poc:01": "npm run poc:01 --workspace=@nicecatch/poc",
+    "poc:02": "npm run poc:02 --workspace=@nicecatch/poc",
+    "dev-check": "bash scripts/dev-check.sh",
+    "poc:all": "node scripts/run-all-pocs.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "@typescript-eslint/eslint-plugin": "^8.65.0",
+    "@typescript-eslint/parser": "^8.65.0",
+    "@vitest/coverage-v8": "^4.1.10",
+    "eslint": "^10.8.0",
+    "eslint-config-prettier": "^10.1.8",
+    "prettier": "^3.9.6",
+    "ts-node": "^10.9.2",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.10"
+  }
+}
