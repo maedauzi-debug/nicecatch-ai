@@ -224,8 +224,9 @@ VS Codeの「実行とデバッグ」パネルからも `.vscode/launch.json` �
   - `tedious` は 20.4.1 に更新済みで、上記の一覧には含まれない（GHSA-2mw9-3rwf-qwcg：high）。
   - `next` は 16.4.6 に更新済みで、上記の一覧には含まれない。
   - `better-auth` は 1.7.1 のまま更新していない（下記）。
-  - `@azure/identity` と `@azure/msal-node` は更新していない。修正版は `@azure/msal-node` のメジャーバージョンの更新を伴い、
-    Microsoft Entra ID のサインインの確認が必要なため、別の作業として扱う。
+  - `@azure/identity` と `@azure/msal-node` は更新していない。修正版の `@azure/identity` 4.14.1 は Node.js 22 以上を要求し
+    （`@azure/msal-node` はメジャーバージョンが 5 から 7 に上がる）、本リポジトリの CI は Node.js 20 で実行しているため、
+    Node.js のバージョンの更新と合わせて、別の作業として扱う。
   - その他のパッケージは更新していない。`npm audit` は、すべてについて修正版がある（fixAvailable）と表示している。
 - 脆弱性がないことを示すものではない。
 
