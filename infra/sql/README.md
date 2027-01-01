@@ -1,36 +1,27 @@
 # infra/sql/
 
-Azure SQL Databaseのスキーマ定義（基本設計書 6.2節に対応）。
+Azure SQL DatabaseのDDLと権限設定。マイグレーションツールは使わず、連番のファイルを手動で適用する。
 
-## 適用方法
+## ファイル
 
-`001_init_schema.sql`をAzure SQL Databaseに対して実行する（Azure Data Studio、
-`sqlcmd`、またはAzure Portalのクエリエディターを使う）。
+| ファイル | 内容 |
+| --- | --- |
+| `001_init_schema.sql` | 初期スキーマ |
+| `002` 〜 `006` | 取得状況、冪等性キー、1on1予定、メールアドレス、通知履歴 |
+| `007_better_auth_tables.sql` | 認証（Better Auth）のテーブル |
+| `008_batch_log_running_status.sql` | バッチ状態に `running` を追加 |
+| `009_connection_baseline.sql` | 接続（テナント）関連の定義の記録。**001〜008適用済みで業務データが0件の新規環境だけで使う** |
+| `010` 〜 `012` | 接続単位のメンバーシップ、親メッセージと削除理由の列、削除理由の制約 |
+| `013_web_app_candidate_grants.sql` | Web Appへの列単位の権限付与 |
+| `manual_setup_managed_identity.sql` | Managed IdentityのDBユーザー作成（手動で一度だけ実行） |
+
+## 適用時の注意
+
+- 番号順に適用する。各ファイル冒頭の前提条件を確認する。
+- `013` は特定のWeb Appのユーザー名を直接指定している。自分の環境の名前に置き換える。また、そのユーザーが先に作成されている必要がある。
+- このリポジトリの権限設定だけでは、アプリの動作に必要な権限はそろわない。たとえばFunction Appへの `GRANT` は `T_CHANNEL_FETCH_STATUS` の分だけである。
+- 一から適用して動作を確認した記録はない。
 
 ```bash
-sqlcmd -S <サーバー名>.database.windows.net -d <DB名> -U <ユーザー名> -i 001_init_schema.sql
+sqlcmd -S <サーバー名>.database.windows.net -d <DB名> -G -i 001_init_schema.sql
 ```
-
-ファイル冒頭のコメントに記載の通り、テーブル間に外部キー依存があるため、
-ファイル内の記述順序を変更しないこと（マスタ系 → T_CANDIDATE → 子テーブル → ログ系）。
-
-## 現状
-
-- スキーマ定義（DDL）のみ。マイグレーションツール（Flyway、Prisma Migrate等）は未導入。
-- `packages/functions`のrepository層（DB接続コード）はまだ実装していないため、
-  このスキーマに対する実際の読み書きコードはまだ存在しない。
-
-## 未着手
-
-- スキーマ変更を追跡するマイグレーション管理の仕組み（`002_*.sql`のような連番運用にするか、
-  マイグレーションツールを導入するかは、本開発フェーズで決定する）
-- 検証用データ投入スクリプト（PoC計画書5.2節の合成データパターンをこのスキーマに投入する
-  シードスクリプト）
-
-## Managed Identityによるアクセス設定（JOB-01）
-
-`manual_setup_managed_identity.sql`は、Function AppのManaged Identityに
-`T_CHANNEL_FETCH_STATUS`への最小権限（SELECT/INSERT/UPDATE）を付与するための、
-一回限りの手動実行用T-SQLである。DDLファイル（`00N_*.sql`）とは別に管理し、
-自動デプロイパイプラインには含めない。前提条件・実行手順はファイル冒頭のコメントを参照。
-このファイルはこのプロジェクトの現時点では未実行（実行未確認）。

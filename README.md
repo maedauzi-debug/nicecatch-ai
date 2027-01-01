@@ -2,6 +2,35 @@
 
 Teams上の感謝・貢献シグナルを抽出し、1on1を支援するツール。
 
+**人を点数化せず、順位も付けない。** 見落とされがちな「ナイスキャッチ」を拾い、対話のきっかけにすることを目指した自主開発プロジェクトです。
+
+## 見てほしいところ
+
+| 設計の工夫 | 内容 | コード（`packages/`配下） |
+| --- | --- | --- |
+| 本人が先に確認する | 候補は、まず本人だけに見える。本人が非表示にした候補は、管理者には存在も見えない。確認期間が過ぎた候補は、管理者に公開される | `functions/src/lib/visibilityFilter.ts` |
+| 信頼度はAIに決めさせない | 感謝キーワード・リアクション・返信などの信号から、ルールで算出する | `functions/src/lib/confidenceCalculator.ts` |
+| 手柄の取り違えを防ぐ | 「〜さんが対応した」のような文は、投稿者の功績にしない。取りこぼしより誤帰属の防止を優先する | `functions/src/lib/thirdPartyAttributionDetector.ts` |
+| AIの出力をそのまま信じない | 形式、カテゴリの語彙、否定的な人物評価、指示の書き換えの形跡を検査する | `functions/src/lib/aiOutputValidator.ts` |
+| AIに渡す前に伏せる | メールアドレス・電話番号などをマスキングする | `shared/src/lib/piiMasking.ts` |
+| 読む範囲を絞る | メッセージ取得の前に、許可リストにないチャネルを拒否する | `shared/src/lib/teamsMessages.ts` |
+
+- **自動テスト：** 1,200件が全件成功（2027-01-01、下記の記録）。
+- **意地悪なテストデータ：** 罠ケース29件、誤帰属ケース20件、AI向けレッドチームのケース59件を用意している（`functions/src/demo/`）。件数はケースの定義数で、AIの正答率を示すものではない。
+- キーワードや文の形による検出には限界があり、すべての誤りを防げるわけではない。
+
+## 開発で実際にぶつかった話
+
+- **「田中さんのおかげで」事件：** 伊藤さんの「田中さんのおかげで助かりました」という投稿にリアクションが付くと、伊藤さんの功績として記録されていた。20ケースで調べて構造的な欠陥と分かり、帰属の検出を追加した。
+- **直しすぎ事件：** 今度は「設定を変更して解決しました。皆さんのおかげです」まで候補から外れた。本人の完了した行動が書かれていれば、本人の貢献として扱うようにした。
+- **区切り記号の偽装：** AIに渡すデータの区切りと同じ文字列を本文に書くと、境界を偽装できた。本文側の文字列を無害化して対処した。
+- **社員番号と間違えた：** 桁数だけで判定すると「PR #12345」や金額まで伏せ字になった。「社員番号：」などのラベルがある場合に限った。
+- **感謝が本人に見えない：** 「@田中さん レビューありがとうございました」が、リアクションがないと信頼度「低」になった。メンション経路は「中」を基準にした。
+
+## このツールに込めた狙い（仮説）
+
+裏テーマは「ありがとうの習慣化」。感謝を伝えられた人がその後の手助けに前向きになることは、実験研究で報告されている（[Grant & Gino, 2010](https://pubmed.ncbi.nlm.nih.gov/20515249/)）。ただし、本ツールで感謝が増えるか、習慣になるかは検証していない。
+
 ## 概要
 
 本リポジトリは、性質の異なる2つのAzureリソースを単一リポジトリ内で扱う。
@@ -14,13 +43,25 @@ Teams上の感謝・貢献シグナルを抽出し、1on1を支援するツー�
 公開・バージョン管理する手間が発生し、自主開発の規模には見合わない。そのため単一リポジトリ内で
 npm workspacesを使い、パッケージ単位で分割する構成にしている。
 
+## 処理の流れ
+
+1. 毎日、対象チャネルのメッセージと返信を取得する（JOB-01）。
+2. 個人情報を伏せて、感謝や貢献の候補を抽出する（JOB-02）。
+3. AI（Claude）が内容をまとめ、出力を検証して登録する（JOB-03）。
+4. まず本人が確認する。確認期間が過ぎると管理者に公開される（JOB-04・05）。
+5. 管理者は採用やコメントを行い、1on1資料を作る。
+
+各JOBの一覧は [packages/functions/README.md](packages/functions/README.md) を参照。テナント2つ分の取得に対応するトリガーがある（Connection IDは仮の固定値）。
+
 ## 公開範囲
 
 - 本リポジトリは閲覧用に公開している。
 - 要件定義書・基本設計書・PoC計画書・監査記録などの設計文書は、本リポジトリに含めていない。
   コード内のコメントや各READMEにある「基本設計書○節」「FR-○○○」などの表記は、この公開していない設計文書の節番号・要件番号への参照である。
-- 実際のリソース名・ドメイン名・アドレス・テナントID・接続IDは含めていない。テストや設定例に現れる値は、
+- ドメイン名・アドレス・テナントID・接続IDは、実際の値を含めていない。テストや設定例に現れる値は、
   動作を示すためのダミー値である。
+- `infra/` のコメントとSQLには、開発環境を想定したリソース名（`nicecatchdb`、`web-nicecatch-dev` など）が残っている。
+  自分の環境で使う場合は置き換える。
 - `infra/bicep/main.bicep` の `ACS_EMAIL_SENDER` の値は、デプロイできないサンプル値（GUID部分を全て0にしたもの）である。
 
 ## 構成
@@ -38,8 +79,8 @@ packages/
                                     実環境での動作確認は本READMEの記載対象外
 infra/
   sql/        Azure SQLのDDLを含む
-  bicep/      Azureリソース定義。bicep build・bicep lint の実行記録はリポジトリ内に
-                                    なく、実デプロイの検証状態もリポジトリ内では確認できない
+  bicep/      Azureリソース定義。bicep build・lint は成功（2027-01-01）。
+                                    一からのデプロイは確認していない
 ```
 
 各パッケージの詳細な現状は、それぞれの`README.md`を参照。
@@ -83,8 +124,9 @@ infra/
 
 秘密値はリポジトリに置かない。本番ではアプリケーション設定からKey Vault参照で解決する運用とする。
 
-### 動作に必要なAzureのサービス（種類のみ）
+### 動作に必要なサービス（種類のみ）
 
+- Anthropic API（Claude） — 候補のAI分析
 - Azure Functions — バッチJOBの実行（Timer Trigger）
 - Azure App Service — Web UIのホスティング
 - Azure SQL Database — 候補・ユーザー・組織関係・通知履歴の保存
@@ -160,7 +202,8 @@ VS Codeの「実行とデバッグ」パネルからも `.vscode/launch.json` �
   JOB-03 のファクトリ関数 `createAzureOpenAiAnalyzer()` がそのクライアントを呼び出している。ただし、
   このファクトリ関数を呼ぶコードは見つからず、環境変数 `AI_PROVIDER` による選択は `claude` のみを
   受け付け、未設定の場合もそれ以外の値の場合も例外になる。
-- `infra/bicep` は bicep build・lint の実行記録がなく、実デプロイの検証状態もリポジトリ内では確認できない。
+- `infra/bicep` は build・lint に成功しているが、AIと一部の認証の設定値が定義されておらず、このままでは全機能は動かない（[infra/bicep/README.md](infra/bicep/README.md)）。Azure OpenAIのリソースは定義されているが、現在の本番の経路では使わない。
+- `infra/sql` の権限設定だけでは、アプリの動作に必要な権限はそろわない（[infra/sql/README.md](infra/sql/README.md)）。
 - Azure 環境を一から構築して動作確認した手順は記載していない。
 - `actionlint`（GitHub Actions ワークフローの構文・意味検証）は**実行していない**。このリポジトリに
   導入しておらず、実行結果の記録もリポジトリ内に存在しない。
@@ -181,8 +224,9 @@ VS Codeの「実行とデバッグ」パネルからも `.vscode/launch.json` �
 
 ### テストの実行結果（記録）
 
-下記は開発環境（Windows）で実行した結果の記録である。2026-12-03 までは Node 20.20.2・npm 10.8.2、
-2026-12-19 は Node 24.19.0 で実行した。GitHub Actions（ubuntu）での結果ではない。
+下記は実行した結果の記録である。2026-12-19 までは開発環境（Windows）で、2026-12-03 までは Node 20.20.2・npm 10.8.2、
+2026-12-19 は Node 24.19.0 で実行した。2027-01-01 は Linux の作業環境で Node 24.24.0 を使い、コミット `31a4dd9` に対して実行した。
+いずれも GitHub Actions での結果ではない。
 
 | 実行日（JST） | コマンド | 結果 |
 | --- | --- | --- |
@@ -190,6 +234,7 @@ VS Codeの「実行とデバッグ」パネルからも `.vscode/launch.json` �
 | 2026-12-03 | `npm run release-check` | test は shared 179件・functions 683件・web 338件（合計1,200件）が全件成功。typecheck・lint・format:check は失敗の出力なし。最後の `npm audit --audit-level=high` で失敗し、終了コード1 |
 | 2026-12-19 | build（shared・functions）、`npm run typecheck`・`lint`・`test`・`format:check`、`npm run build` | `tedious` の更新後に実行。すべて終了コード0。test は shared 179件・functions 683件・web 338件（合計1,200件）が全件成功 |
 | 2026-12-19 | 同上 | `@azure/identity` の更新と Node.js の要件の変更の後に実行。すべて終了コード0。test は合計1,200件が全件成功 |
+| 2027-01-01 | `npm ci`、build（shared・functions）、`typecheck`・`lint`・`test`・`format:check`、`npm run build` | すべて終了コード0。test は shared 179件・functions 683件・web 338件（合計1,200件）が全件成功 |
 
 #### テストのタイムアウト
 
@@ -211,15 +256,16 @@ VS Codeの「実行とデバッグ」パネルからも `.vscode/launch.json` �
 
 ### 依存関係と脆弱性
 
-`npm audit` の結果（測定日 2026-12-19 JST、`tedious`・`@azure/identity` の更新後）：
+`npm audit` の結果（測定日 2027-01-01 JST）：
 
 | critical | high | moderate | low | 合計 |
 | --- | --- | --- | --- | --- |
-| 3 | 5 | 13 | 1 | 22 |
+| 3 | 7 | 13 | 1 | 24 |
 
 - critical：`better-auth`、`cross-spawn`、`vite`
-- high：`brace-expansion`、`js-yaml`、`source-map-js`、`ws`、`zod`
-- 2026-12-03 の測定（23件：critical 2・high 8・moderate 12・low 1）からの変化は、依存関係を変えていない間に公開された脆弱性情報による
+- high：`brace-expansion`、`js-yaml`、`jsdom`、`parse5`、`source-map-js`、`ws`、`zod`
+- 2026-12-19 の測定（22件：critical 3・high 5・moderate 13・low 1）からの変化は、`jsdom`・`parse5` の追加である。この間、依存関係は変えていない。
+- 2026-12-19 の測定では、2026-12-03 の測定（23件：critical 2・high 8・moderate 12・low 1）からの変化は、依存関係を変えていない間に公開された脆弱性情報によるものだった
   （`tedious`・`semver` の追加、`vite` の critical への変更、`cross-spawn` への情報の追加）。
 - 対応状況：
   - `tedious` は 20.4.1 に更新済みで、上記の一覧には含まれない（GHSA-2mw9-3rwf-qwcg：high）。
@@ -229,19 +275,20 @@ VS Codeの「実行とデバッグ」パネルからも `.vscode/launch.json` �
     上記の一覧には含まれない（`@azure/msal-node`：GHSA-xcx6-jx8p-x3h5：high）。
     4.14.1 は Node.js 22 以上を要求するため、`engines.node` を `>=22.13.0` に、CI を Node 24 に変更した。
     多くの `@azure/*` パッケージ・`kysely`・`tedious` も、以前から Node.js 22 以上を要求している。
-  - その他のパッケージは更新していない。`npm audit` は、すべてについて修正版がある（fixAvailable）と表示している。
+  - その他のパッケージは更新していない。`npm audit` は、すべてについて修正版がある（fixAvailable）と表示している。ただし `jsdom`・`parse5` の修正は、`jsdom` のメジャーバージョン更新（31.3.0）になる。
 - 脆弱性がないことを示すものではない。
 
 #### Better Auth を更新していない理由
 
 - `better-auth` 1.7.1 は、1.7.7 未満を対象とする既知の脆弱性情報の範囲に含まれる
   （GHSA-965c-763c-88jm：critical、GHSA-r4xp-prcw-77qf：high、GHSA-44jh-23m7-hpcf：low）。
+- 2027-01-01 の測定では、1.7.16 未満を対象とする GHSA-q747-mqgr-4gh7（high）も表示される。
 - Better Auth の 1.7.0〜1.7.2 は、account テーブルの `issuer` 列と、(issuer, accountId) の一意インデックスを必要とし、
   1.7.3 でこの要件はなくなった。
 - 本アプリは、Microsoft Entra ID のテナントを `account.issuer` から判定している。そのため更新には、
   テナント判定の作り直しと DB のマイグレーションが必要になり、別の作業として扱う。
 
-PoCの詳細は `packages/poc/README.md` を参照。
+各パッケージの詳細は、[functions](packages/functions/README.md)・[web](packages/web/README.md)・[shared](packages/shared/README.md)・[poc](packages/poc/README.md) のREADMEを参照。
 
 ## ライセンス
 
