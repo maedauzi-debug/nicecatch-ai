@@ -4,11 +4,11 @@ PoC計画書のPoC-01・PoC-02に対応する検証スクリプト。
 
 ## セットアップ
 
-前提：モノレポルートで`npm install`と`npm run build --workspace=@nicecatch/shared`を実行済みであること。
+前提：モノレポルートで`npm ci`と`npm run build --workspace=@nicecatch/shared`を実行済みであること。
 
 ### 1. 前提環境
 
-- Node.js 20以上
+- Node.js 22.13以上
 - 検証用のMicrosoft 365テナント（本番テナントとは別。PoC計画書 4節を参照）
 - Entra IDにアプリを登録し、以下のアプリケーション権限を管理者同意済みにしておく（要件定義書 8.2節）
   - `ChannelMessage.Read.All`

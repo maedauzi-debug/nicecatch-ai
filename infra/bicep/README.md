@@ -1,45 +1,31 @@
 # infra/bicep/
 
-Azureリソース定義（基本設計書 1.2節・8.5節のAzure構成に対応）。
+`main.bicep` はAzureリソースの定義。Log Analytics、Application Insights、Key Vault、Azure SQL、Azure OpenAI、Storage、Communication Services（Email）、Functions、App Service（Web）、ロール割り当てを含む。
 
-## 現状
+## 確認状況
 
-`main.bicep`に、以下12リソースを定義済み：Log Analytics Workspace、Application Insights、
-Key Vault、Azure SQL Server／Database／ファイアウォールルール、Azure OpenAI Service、
-Storage Account（Functions用）、Functions用App Service Plan／Function App、
-Web用App Service Plan／App Service。
+| 項目 | 状況 |
+| --- | --- |
+| `bicep build`・`bicep lint` | 2027-01-01、Bicep CLI 0.50.24で、どちらも終了コード0。生成されたテンプレートは20リソース |
+| 一からのデプロイ | このリポジトリでは確認していない |
 
-## 検証済み・未検証の区別（重要）
+## このままでは足りない設定
 
-- **検証済み**：`bicep build`・`bicep lint`による構文・型チェック（Bicep CLI 0.46.1、
-  エラー・警告ともに0件）。生成されたARMテンプレートのリソース数・種類も期待通りであることを確認。
-- **未検証**：実際のAzureサブスクリプションへのデプロイは一度も行っていない。
-  クォータ制限、リージョンでのSKU提供状況（特にAzure OpenAI ServiceはJapan Eastでの
-  モデル提供状況が変わることがある）、実際の権限設定などは、デプロイして初めて分かる。
+- Function Appの `AI_PROVIDER`・`ANTHROPIC_API_KEY`
+- Function Appの `AZURE_TENANT_ID_*`・`AZURE_CLIENT_ID_*`・`AZURE_CLIENT_SECRET_*`（`_JOB00B`・`_JOB01`・`_JOB01B`）
+- `ACS_EMAIL_SENDER` はサンプル値（GUIDがすべて0）。実際の送信元に置き換える
+- Azure OpenAIのモデルのデプロイ（現在の本番の経路では使わない）
+- DBの権限（`infra/sql/README.md`）
 
-## 既知の未対応事項（本番投入前に対応が必要）
+Key Vaultに登録するシークレットは、テンプレート内の参照を確認して別途用意する。
 
-- **シークレット管理が不完全**：`SQL_CONNECTION_STRING`のappSettingsに接続文字列の枠組みは
-  用意したが、パスワード自体は含めていない。Key Vault参照（`@Microsoft.KeyVault(...)`構文）に
-  置き換え、Function App・App ServiceのマネージドID（`identity.type: SystemAssigned`は設定済み）に
-  Key Vaultへのアクセス権限を別途付与する必要がある。
-- **Key VaultのRBAC権限割り当てが未定義**：`enableRbacAuthorization: true`にしているが、
-  実際にFunction App／App Serviceのマネージド IDに「Key Vault Secrets User」ロール等を
-  割り当てるroleAssignmentリソースを追加していない。
-- **SQLファイアウォール**が`0.0.0.0`（Azureサービスからのアクセスを許可）のみ。
-  開発中のローカル接続を許可する場合は、開発者のグローバルIPを別途追加すること。
-  本番運用では、Private Endpoint経由の接続に切り替えることを検討する。
-- **Azure OpenAIのモデルデプロイ（gpt-4o等）が未定義**：アカウント（Cognitive Servicesリソース）は
-  作るが、実際に使うモデルの`Microsoft.CognitiveServices/accounts/deployments`リソースを追加していない。
+## デプロイ前の確認
 
-## デプロイ方法（実施前に必ずwhat-ifで確認すること）
+必須パラメータは `main.bicep` の `param` を確認する。適用の前に `what-if` で変更内容を確かめる。
 
 ```bash
 az deployment group what-if \
   --resource-group <リソースグループ名> \
   --template-file main.bicep \
-  --parameters sqlAdminLogin=<ログイン名> sqlAdminPassword=<パスワード> \
-               graphAppClientId=<Entra IDアプリのクライアントID> tenantId=<テナントID>
+  --parameters <パラメータファイル>
 ```
-
-`what-if`の出力で意図しない変更がないことを確認してから、`az deployment group create`で適用する。

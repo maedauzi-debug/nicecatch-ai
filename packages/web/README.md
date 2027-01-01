@@ -1,61 +1,50 @@
 # @nicecatch/web
 
-本人画面・管理者画面・システム管理画面（基本設計書7節）。Next.js（App Router）。
+本人と管理者向けのWeb UI。Next.js（App Router）、認証はBetter Auth（Microsoft Entra ID）、DBはAzure SQL（Kysely）。
 
-## 現状（重要）
+## 画面
 
-**モックデータで動く画面が1つあるのみ**（`/self`＝SC-03 本人：一覧）。DB接続・認証（Entra ID SSO）・
-他の画面（SC-02, 04〜11）は未実装。
+| パス | 内容 |
+| --- | --- |
+| `/` | トップ |
+| `/login` | Microsoftアカウントでのサインイン |
+| `/self` | 本人の一覧。振り返りフラグ、コメント、上司への共有停止と解除、削除申請、JSONでのエクスポート |
+| `/manager` | 管理者のダッシュボードと一覧。採用、非表示、コメント、一括採用 |
+| `/manager/schedule` | 1on1予定の登録 |
+| `/manager/one-on-one` | 1on1資料（Markdown）の生成 |
 
-## 実装済み
+## API
 
-| パス | 画面ID | 内容 |
-|---|---|---|
-| `/self` | SC-03 | 本人：一覧。カード形式、件数非強調、状態バッジ（色+テキスト）、エンプティステート対応 |
+- 認証：`/api/auth/[...all]`
+- 本人（`/api/self/candidates`）：一覧、`comments`、`delete-request`、`hide`、`unhide`、`self-use`
+- 管理者（`/api/manager`）：`candidates` の一覧・`adopt`・`comments`・`hide`・`bulk-adopt`、`schedule`
 
-`lib/mockData.ts`：`@nicecatch/shared`の`Candidate`型に準拠したモックデータ（開発用。本番では使わない）。
-`lib/statusBadge.ts`：候補の状態を色だけでなくテキストラベルに変換（基本設計書7.5節アクセシビリティ方針）。
+## 権限とデータの分離
 
-## 反映済みのUX方針（基本設計書10.1節・7.5節）
+- 本人の操作は、対象の候補が自分のものである場合だけ許可する。
+- 管理者の操作は、組織関係（`M_ORG_RELATION`）で配下と確認できた候補だけに限る。
+- 接続（テナント）はサーバー側でセッションから解決し、業務データの検索と更新は `connection_id` で絞り込む。
 
-- 用語は「候補」ではなく「見つかった行動」
-- 件数を数値で強調しない
-- ランキング・スコア順ソートは実装しない（並び順は日付のみ）
-- 状態は色だけで区別しない（テキストラベル必須）
-- ゼロ件時は貢献がなかったと受け取られない文言（FR-607）
+## UXの方針
 
-## 開発
+- 「候補」ではなく「見つかった行動」と呼ぶ。
+- 点数、順位、メンバー間の件数比較を表示しない。
+- 状態を色だけで区別しない。
+- 0件のときに、貢献がなかったと受け取られる文言を使わない。
+
+## 開発（ルートで実行）
 
 ```bash
-npm run dev          # 開発サーバー
-npm run build         # 本番ビルド
-npm run typecheck
-npm run lint
+npm run build --workspace=@nicecatch/shared
+npm run build --workspace=@nicecatch/functions   # webが型と処理を参照する
+npm run dev --workspace=@nicecatch/web
+npm run test --workspace=@nicecatch/web          # 338件（2027-01-01時点）
 ```
 
-## 既知の注意点
+環境変数は `.env.example` を参照する。`next build` にも `AZURE_CLIENT_ID_WEB` と `AZURE_CLIENT_SECRET_WEB` が必要。
 
-- Next.js 16系はごく最近のバージョンであり、学習データの知識と実際のAPIが異なる場合がある。
-  実装前に`node_modules/next/dist/docs/`で最新の仕様を確認すること。
-- `create-next-app`が生成した依存関係で高深刻度の脆弱性（postcss/sharp）が一時的に検出されたが、
-  Next.js 16.3.0で修正済み。`npm audit`が再度警告を出したら、まずNext.js自体の新しい安定版が
-  出ていないか確認すること（`npm view next dist-tags`）。
-- **ESLintのバージョンをルート（^10.8.0）に揃えてはいけない**：`eslint-config-next`が内部で使う
-  `eslint-plugin-react`が、ESLint 10の内部API変更（`context.getFilename`の廃止）に対応しておらず、
-  `TypeError: contextOrFilename.getFilename is not a function`で即座にクラッシュする。
-  `eslint-config-next`のpeerDependenciesは`eslint: '>=9.0.0'`と書かれており10系も許容するように
-  見えるが、実際には動かない（実機検証済み）。このパッケージだけESLint 9系を維持し、
-  ルートのESLint実行（`npm run lint`）とは別に`npm run lint --workspace=@nicecatch/web`で
-  独立して実行する構成にしている。
+## 注意点
 
-## 未実装（着手が必要な部分）
-
-- **本人による非表示操作（FR-601）** — 現状の`/self`は閲覧のみで、本人が「これは上司に
-  共有しないでほしい」と意思表示する手段が画面上に存在しない。本ツールの根幹（本人優先・
-  要件定義書2節）に直結する機能であり、**Web UIで最優先に実装すべき操作**。
-  バックエンド側のロジック（状態遷移・可視性フィルタ）は実装・テスト済みのため、
-  DB接続とRoute Handlerを繋げば実現できる状態にある。
-- 認証（Entra ID SSO。Next.jsの場合next-auth等の導入を検討）
-- 他の画面（SC-02本人ダッシュボード、SC-05〜11管理者・システム管理画面）
-- DBからの実データ取得（Route Handlersでの実装。モックデータからの置き換え）
-- 候補の操作（採用・非表示・コメント・削除申請）のAPI呼び出し
+- ESLintは、このパッケージだけ9系を使う。`eslint-config-next` が使うプラグインが10系で動かないため。
+- `better-auth` には既知の脆弱性情報がある（ルートのREADME「依存関係と脆弱性」）。
+- 実環境での動作確認は、このREADMEの対象外。
