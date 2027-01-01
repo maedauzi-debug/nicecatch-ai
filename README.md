@@ -169,7 +169,7 @@ webパッケージのESLintツールチェーンの依存解決がpackage-lock.j
 ローカルの`npm run verify`は、上記と異なり、最後の`npm audit --audit-level=high`が失敗すると
 全体が失敗する。
 
-GitHub Actions上での実行結果は、公開時点では記録していない。
+GitHub Actionsでは、2027-01-01にコミット `761298e`（[PR #1](https://github.com/maedauzi-debug/nicecatch-ai/pull/1)）で `verify` が成功し、`audit` は上記の理由で失敗した。
 
 ### よく使うコマンド（ルートで実行）
 
@@ -226,7 +226,7 @@ VS Codeの「実行とデバッグ」パネルからも `.vscode/launch.json` �
 
 下記は実行した結果の記録である。2026-12-19 までは開発環境（Windows）で、2026-12-03 までは Node 20.20.2・npm 10.8.2、
 2026-12-19 は Node 24.19.0 で実行した。2027-01-01 は Linux の作業環境で Node 24.24.0 を使い、コミット `31a4dd9` に対して実行した。
-いずれも GitHub Actions での結果ではない。
+表はいずれも GitHub Actions での結果ではない（GitHub Actions の結果は「CI」を参照）。
 
 | 実行日（JST） | コマンド | 結果 |
 | --- | --- | --- |
